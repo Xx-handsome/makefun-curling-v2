@@ -1,5 +1,5 @@
 const levels=['Club','League','Championship']
-let difficulty=1
+let difficulty=0
 const calls=['Draw','Guard','Take-out']
 const weights=[65,46,99]
 

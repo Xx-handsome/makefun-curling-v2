@@ -22,8 +22,33 @@ function counting(){
  const rival=sorted.find(r=>r.team!==sorted[0].team)
  return sorted.filter(r=>!rival||distance(r)<distance(rival))
 }
+let ladder=false,tapSweep=false
+const record={wins:0,best:0,trophies:0}
+try{
+ const saved=JSON.parse(localStorage.getItem('houseHammer.v1'))
+ for(const k of Object.keys(record))if(Number.isSafeInteger(saved?.[k]))record[k]=saved[k]
+}catch{}
+function startMatch(tournament=false){
+ ladder=tournament
+ if(ladder)difficulty=0
+ reset()
+}
+function home(){
+ paused=ladder=false
+ difficulty=0
+ phase='menu'
+}
+function completeMatch(){
+ const won=score[0]>score[1]
+ if(won)record.wins++
+ record.best=Math.max(record.best,score[0])
+ if(ladder&&won&&difficulty===2)record.trophies++
+ try{localStorage.setItem('houseHammer.v1',JSON.stringify(record))}catch{}
+ phase=ladder&&won&&difficulty<2?'between':'final'
+ announcement=ladder?(phase==='between'?'Next opponent • '+levels[difficulty+1]:won?'Three wins! Trophy earned.':'Tournament over. Win all three to lift the cup.'):'Match complete'
+}
 function reset(){
- end=1;hammer=0;score=[0,0];historyRows=[]
+ end=1;hammer=1;score=[0,0];historyRows=[]
  paused=false
  newEnd()
 }
@@ -33,7 +58,7 @@ function newEnd(){
  prepare()
 }
 function prepare(){
- spray=[];holding=brushing=false;active=null;trail=[];aim=-.066;weight=65;spin=1
+ tapSweep=false;spray=[];holding=brushing=false;active=null;trail=[];aim=-.066;weight=65;spin=1
  phase=team?'thinking':'aim'
  timer=1.1;message='Your delivery'
  if(team)plan()
@@ -63,14 +88,16 @@ function finishEnd(){
 }
 function advance(){
  if(paused){paused=false;return}
- if(phase==='menu'||phase==='final')reset()
+ if(phase==='menu')startMatch()
+ else if(phase==='final')home()
+ else if(phase==='between'){difficulty++;reset()}
  else if(phase==='summary'){
-  if(end===4)phase='final'
+  if(end===4)completeMatch()
   else {end++;newEnd()}
  }
 }
 function sweeping(){
- return phase==='slide'&&!team&&!active.hit&&active.u>0&&(holding||brushing)
+ return phase==='slide'&&!team&&!active.hit&&active.u>0&&(holding||brushing||tapSweep)
 }
 function tick(){
  if(spray.length){

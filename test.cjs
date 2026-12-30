@@ -2,6 +2,8 @@ const fs=require('node:fs')
 const vm=require('node:vm')
 const assert=require('node:assert/strict')
 const sources=['physics','audio','ai','state','scenes','render']
+const storage=new Map()
+const localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}
 const game=sources.map(name=>fs.readFileSync('game/src/'+name+'.js','utf8')).join('\n')
 vm.runInNewContext(game+`
 reset()
@@ -31,6 +33,7 @@ assert.ok(b.x>a.x&&b.y<a.y)
 const c=stone(1,400),d=stone(0,445)
 c.u=200;collide(c,d)
 assert.ok(d.u>190&&c.hit)
+hammer=0
 rocks=[stone(0,970),stone(0,1020),stone(1,1080),stone(0,1140)]
 finishEnd()
 assert.equal(score[0],2)
@@ -39,7 +42,7 @@ assert.equal(hammer,1)
 rocks=[];finishEnd()
 assert.equal(hammer,1)
 assert.match(announcement,/Blank end/)
-assert.equal(difficulty,1)
+assert.equal(difficulty,0)
 reset()
 team=0;prepare()
 for(let i=0;i<3;i++){
@@ -69,11 +72,50 @@ opponents=1
 assert.match(announceResult(),/take-out/)
 opponents=0;active.x=1050;throws=11;hammer=0
 assert.match(announceResult(),/steal/)
-phase='menu'
+home()
+assert.ok(render().includes('TOURNAMENT'))
+const before=record.wins
+startMatch(true)
+for(let round=0;round<3;round++){
+ assert.equal(difficulty,round)
+ assert.equal(phase,'aim')
+ assert.equal(team,0)
+ assert.equal(hammer,1)
+ assert.equal(call,'Draw')
+ score=[9,1];end=4;phase='summary'
+ advance()
+ assert.equal(phase,round===2?'final':'between')
+ assert.ok(render().includes(round===2?'Champion!':'Round '))
+ advance()
+}
+assert.equal(record.wins,before+3)
+assert.equal(record.trophies,1)
+assert.ok(record.best>=9)
+assert.equal(JSON.parse(localStorage.getItem('houseHammer.v1')).trophies,1)
+startMatch(true)
+score=[1,2];end=4;phase='summary';advance()
+assert.equal(phase,'final')
+assert.equal(record.trophies,1)
+advance()
+assert.equal(phase,'menu')
 `+fs.readFileSync('game/src/input.js','utf8')+`
 unlock=()=>{}
 const key=(key,repeat=false)=>onkeydown({key,repeat})
+key('2');assert.equal(difficulty,1)
 key('1');assert.equal(difficulty,0)
+point=e=>e
+const tap=(x,y)=>{onpointerdown({button:0,x,y,pointerType:'touch'});onpointerup()}
+tap(331,500);assert.equal(phase,'aim')
+tap(1100,750);assert.equal(phase,'slide')
+tap(1100,750);assert.ok(sweeping())
+tap(1100,750);assert.ok(!sweeping())
+reset()
+svg.setPointerCapture=()=>{}
+onpointerdown({button:0,x:900,y:401,pointerType:'touch'})
+onpointermove({x:900,y:350,pointerType:'touch'})
+assert.ok(aim<0)
+onpointerup();assert.equal(phase,'slide')
+reset()
 team=0;prepare();key('2');assert.equal(weight,46)
 key('s');assert.equal(weight,45)
 deliver();key('s',true);assert.ok(!sweeping())
@@ -81,8 +123,8 @@ onkeyup({key:'s'});key('s');assert.ok(sweeping())
 tick();assert.ok(spray.length)
 assert.ok(render().includes('Sweeping'))
 prepare();key('s',true);assert.equal(weight,65)
-`,{assert,location:{search:''},URLSearchParams,document:{querySelector:()=>({querySelector:()=>({})})},requestAnimationFrame(){}})
-console.log('Match, calls, AI, commentary, sweep, inputs, collisions and scoring passed')
+`,{assert,localStorage,location:{search:''},URLSearchParams,document:{querySelector:()=>({querySelector:()=>({})})},requestAnimationFrame(){}})
+console.log('Match, tournament, records, touch, calls, AI, commentary, sweep, inputs, collisions and scoring passed')
 
 async function testBuild(){
  const dir=fs.mkdtempSync('./.build-test-')
