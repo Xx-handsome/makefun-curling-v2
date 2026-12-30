@@ -1,0 +1,110 @@
+const fs=require('node:fs')
+const vm=require('node:vm')
+const assert=require('node:assert/strict')
+const sources=['physics','audio','ai','state','scenes','render']
+const game=sources.map(name=>fs.readFileSync('game/src/'+name+'.js','utf8')).join('\n')
+vm.runInNewContext(game+`
+reset()
+let deliveries=0
+for(let i=0;i<60000&&phase!=='final';i++){
+ if(phase==='aim'){plan();deliver()}
+ if(phase==='summary'){
+  deliveries+=throws
+  assert.equal(throws,12)
+  assert.ok(render().includes('complete'))
+  advance()
+ }
+ tick()
+}
+assert.equal(deliveries,48)
+assert.equal(phase,'final')
+assert.equal(historyRows.length,4)
+reset()
+team=0;weight=10;aim=0;deliver()
+while(phase==='slide')tick()
+assert.equal(rocks.length,0)
+assert.equal(message,'Short of hog line')
+assert.match(announcement,/Hog line/)
+const a=launch(0,0,65,1),b={...a}
+for(let i=0;i<360;i++){glide(a,false);glide(b,true)}
+assert.ok(b.x>a.x&&b.y<a.y)
+const c=stone(1,400),d=stone(0,445)
+c.u=200;collide(c,d)
+assert.ok(d.u>190&&c.hit)
+rocks=[stone(0,970),stone(0,1020),stone(1,1080),stone(0,1140)]
+finishEnd()
+assert.equal(score[0],2)
+assert.match(announcement,/scores 2/)
+assert.equal(hammer,1)
+rocks=[];finishEnd()
+assert.equal(hammer,1)
+assert.match(announcement,/Blank end/)
+assert.equal(difficulty,1)
+reset()
+team=0;prepare()
+for(let i=0;i<3;i++){
+ preset(i)
+ assert.equal(weight,[65,46,99][i])
+ assert.ok(render().includes(calls[i]+' line'))
+}
+const dry=launch(0,0,65,1),wet={...dry}
+while(dry.x<900)glide(dry,false)
+while(wet.x<900)glide(wet,true)
+assert.ok(wet.y-400<(dry.y-400)*.5)
+assert.notEqual(wet.angle,0)
+team=1
+Math.random=()=>.9
+const errors=[0,1,2].map(level=>{
+ difficulty=level;plan()
+ return Math.abs(aim-lineTo(970,400,65,spin))
+})
+assert.ok(errors[0]>errors[1]&&errors[1]>errors[2])
+end=4;throws=8;score=[2,3];plan()
+assert.equal(call,'Guard')
+rocks=[stone(0,970)];plan()
+assert.equal(call,'Take-out')
+active=stone(1,970);rocks=[active];opponents=0;message='At rest'
+assert.match(announceResult(),/button/)
+opponents=1
+assert.match(announceResult(),/take-out/)
+opponents=0;active.x=1050;throws=11;hammer=0
+assert.match(announceResult(),/steal/)
+phase='menu'
+`+fs.readFileSync('game/src/input.js','utf8')+`
+unlock=()=>{}
+const key=(key,repeat=false)=>onkeydown({key,repeat})
+key('1');assert.equal(difficulty,0)
+team=0;prepare();key('2');assert.equal(weight,46)
+key('s');assert.equal(weight,45)
+deliver();key('s',true);assert.ok(!sweeping())
+onkeyup({key:'s'});key('s');assert.ok(sweeping())
+tick();assert.ok(spray.length)
+assert.ok(render().includes('Sweeping'))
+prepare();key('s',true);assert.equal(weight,65)
+`,{assert,location:{search:''},URLSearchParams,document:{querySelector:()=>({querySelector:()=>({})})},requestAnimationFrame(){}})
+console.log('Match, calls, AI, commentary, sweep, inputs, collisions and scoring passed')
+
+async function testBuild(){
+ const dir=fs.mkdtempSync('./.build-test-')
+ const previous=process.env.MAKEFUN_OUTPUT_DIR
+ try{
+  process.env.MAKEFUN_OUTPUT_DIR=dir
+  await import('./main.ts?first')
+  const snapshot=()=>fs.readdirSync(dir,{recursive:true}).sort().map(name=>{
+   const file=dir+'/'+name
+   return [name,fs.statSync(file).isFile()?fs.readFileSync(file):null]
+  })
+  const first=snapshot()
+  fs.mkdirSync(dir+'/game/old')
+  fs.writeFileSync(dir+'/game/old/stale.js','stale')
+  fs.writeFileSync(dir+'/screenshots/stale.jpg','stale')
+  await import('./main.ts?second')
+  assert.deepEqual(snapshot(),first)
+  console.log('Stale output removed, both builds byte-identical')
+ }finally{
+  if(previous===undefined)delete process.env.MAKEFUN_OUTPUT_DIR
+  else process.env.MAKEFUN_OUTPUT_DIR=previous
+  fs.rmSync(dir,{recursive:true,force:true})
+ }
+}
+testBuild().catch(error=>{console.error(error);process.exitCode=1})
