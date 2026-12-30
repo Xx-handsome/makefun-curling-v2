@@ -13,7 +13,7 @@ function togglePause(){
  holding=brushing=armed=false
 }
 onpointermove=e=>{
- if(shot||paused||phase!=='aim')return
+ if(cursor>=0||shot||paused||phase!=='aim')return
  const {x,y}=point(e)
  if(e.pointerType==='touch'&&!armed)return
  if(!armed&&(e.buttons!==0||x<625||y<160||y>640))return
@@ -24,11 +24,27 @@ onpointerdown=e=>{
  if(shot||e.button!==0)return
  unlock();dirty=true
  const {x,y}=point(e)
+ if(cursor>=0){toggleReplay();return}
+ if(replayAvailable()&&x>=49&&x<=245&&y>=604&&y<=647){toggleReplay();return}
+ if(phase==='targets'){
+  if(y>631){home();return}
+  const col=Math.floor((x-160)/320),row=Math.floor((y-225)/183)
+  if(col>=0&&col<3&&row>=0&&row<2)startPuzzle(row*3+col)
+  return
+ }
+ if(phase==='result'){
+  if(y<680)return
+  if(x<480)startPuzzle(puzzle)
+  else if(x>800)phase='targets'
+  else startPuzzle((puzzle+1)%6)
+  return
+ }
  if(phase==='menu'){
   if(x>=70&&x<=592){
    if(y>=399&&y<=438)difficulty=Math.floor((x-70)/176)
    if(y>=468&&y<=553)startMatch()
-   if(y>=571&&y<=639)startMatch(true)
+   if(y>=565&&y<=623)startMatch(true)
+   if(y>=634&&y<=695)phase='targets'
   }
   return
  }
@@ -57,7 +73,7 @@ onpointerup=()=>{
  armed=brushing=false
 }
 onwheel=e=>{
- if(!shot&&!paused&&phase==='aim'){adjust(-Math.sign(e.deltaY)*2);dirty=true}
+ if(cursor<0&&!shot&&!paused&&phase==='aim'){adjust(-Math.sign(e.deltaY)*2);dirty=true}
 }
 onkeydown=e=>{
  if(shot)return
@@ -65,6 +81,20 @@ onkeydown=e=>{
  dirty=true
  if(!e.repeat){
   unlock()
+  if(cursor>=0){toggleReplay();return}
+  if(k==='v'&&replayAvailable()){toggleReplay();return}
+  if(phase==='targets'){
+   if(/^[1-6]$/.test(k))startPuzzle(+k-1)
+   else if(k==='escape')home()
+   return
+  }
+  if(phase==='result'){
+   if(k==='enter')startPuzzle((puzzle+1)%6)
+   if(k==='r')startPuzzle(puzzle)
+   if(k==='escape')phase='targets'
+   return
+  }
+  if(phase==='menu'&&k==='c'){phase='targets';return}
   if(k==='s')sMode=paused?null:phase
   if(['1','2','3'].includes(k)&&!paused){
    if(phase==='menu')difficulty=Number(k)-1
@@ -74,7 +104,7 @@ onkeydown=e=>{
   if(k==='q'&&paused)home()
   if(k==='m')muted=!muted
   if(['p','escape','h'].includes(k))togglePause()
-  if(k==='r'&&paused){reset();return}
+  if(k==='r'&&paused){puzzle>=0?startPuzzle(puzzle):reset();return}
   if(k==='enter'){advance();return}
  }
  if(paused)return
@@ -91,7 +121,9 @@ onkeyup=e=>{
 }
 onpointercancel=onblur=()=>{sMode=null;holding=brushing=armed=false}
 function frame(now){
- if(!paused&&!['summary','final','between','menu','aim'].includes(phase)){
+ if(cursor>=0){
+  playFilm(Math.min(.08,(now-last)/1000));dirty=true
+ }else if(!paused&&!['targets','result','summary','final','between','menu','aim'].includes(phase)){
   acc+=Math.min(.08,(now-last)/1000)
   while(acc>=dt){tick();acc-=dt}
   dirty=true

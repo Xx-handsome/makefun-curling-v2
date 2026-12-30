@@ -19,6 +19,7 @@ function rinkArt(){
   const x=i*433%1280,y=i*i*13%521+139
   body+=path('M'+x+' '+y+'l'+(i%90+15)+' '+(i%23-11),i%2?'#c6e0f1':'#fff',1)
  }
+ for(let i=6;i>0;i--)body+=group('',dot(970,400,192+i*5,mint),.09)
  body+=dot(970,400,192,white)+dot(970,400,189,'#2764ab')+dot(970,400,143,white)+dot(970,400,95,'#ef5360')+dot(970,400,46,white)+dot(970,400,9,ink)
  body+=group('',rect(30,399,1220,2,ink)+rect(969,141,2,518,ink)+rect(1195,141,2,518,ink),.4)
  for(const x of [275,620]){
@@ -33,6 +34,15 @@ function rinkArt(){
   body+=group('translate('+x+' '+y+')',path('M-5 0H5M0 -6V6',white,1.4),.75)
  }
  body+=group('skewX(-31)',rect(623,0,130,800,white)+rect(775,0,30,800,white)+rect(1220,0,64,800,white),.11)
+ for(let i=0;i<121;i++){
+  const x=35+i*10,y=150+i*37%8
+  body+=dot(x,y,7,ink)+dot(x,y-3,4,[mint,white,gold,fog][i%4])
+ }
+ for(let i=0;i<5;i++){
+  const x=35+i*243
+  body+=rect(x,154,240,23,i%2?'#214465':ink,3)+label(x+120,171,i%2?'NORTH   •   ARENA':'HOUSE  &amp;  HAMMER',14,i%2?white:mint,'middle')
+  body+=group('translate(0 355) scale(1 -1)',rect(x,154,240,18,'#609ab8',3),.19)
+ }
  return body
 }
 const ice=rinkArt()
@@ -42,26 +52,34 @@ function drawRock(s){
  dot(0,2,23,'url(#metal)',ink,2)+dot(0,-2,20,'url(#t'+s.team+')',dark,2)+
  dot(0,-2,15,'none',c,2)+group('rotate('+s.angle+')',path('M0 -19V-15M0 11V15',white,3)+rect(-14,-4,29,11,dark,5)+rect(-15,-8,29,10,c,5)+rect(-12,-7,22,3,white,2)))
 }
-function brushTrail(){
+function brushTrail(traces=trail,rock=active,brushed=sweeping()){
  let body=''
- for(const [i,p] of trail.entries()){
-  body+=group(`translate(${p.x} ${p.y}) rotate(${i%2?14:-14})`,rect(-4,-32,9,64,'#10cfc8',3)+rect(-2,-29,3,58,white,1),.14+.61*i/trail.length)
+ for(const [i,p] of traces.entries()){
+  body+=group(`translate(${p.x} ${p.y}) rotate(${i%2?14:-14})`,rect(-4,-32,9,64,'#10cfc8',3)+rect(-2,-29,3,58,white,1),.14+.61*i/traces.length)
  }
- if(sweeping()){
-  const y=active.y+Math.sin(active.x*.16)*21
-  body+=group(`translate(${active.x+48} ${y}) rotate(31)`,rect(-6,-126,12,130,ink,4)+rect(-3,-100,6,90,mint)+rect(-14,-32,28,64,ink,6)+rect(-10,-28,20,56,mint,4)+rect(-6,-24,5,48,white,2))
-  for(let i=0;i<25;i++)body+=dot(active.x+29+i*37%63,y-45+i*i%98,i%3+1,white)
+ if(brushed){
+  const y=rock.y+Math.sin(rock.x*.16)*21
+  body+=group(`translate(${rock.x+48} ${y}) rotate(31)`,rect(-6,-126,12,130,ink,4)+rect(-3,-100,6,90,mint)+rect(-14,-32,28,64,ink,6)+rect(-10,-28,20,56,mint,4)+rect(-6,-24,5,48,white,2))
+  for(let i=0;i<25;i++)body+=dot(rock.x+29+i*37%63,y-45+i*i%98,i%3+1,white)
  }
  return body
 }
 function guide(){
- const {s,path:points}=preview(aim,weight,spin)
+ const {s,path:points}=preview(aim,weight,spin,1195,rocks)
  return `<polyline points="${points.join(' ')}" fill="none" stroke="#092b4b" stroke-width="5" stroke-linecap="round" stroke-dasharray="3 13"/>`+
- dot(s.x,s.y,24,'none',ink,3)+dot(s.x,s.y,6,ink)+
+ group('',drawRock({...s,team}),.55)+dot(s.x,s.y,28,'none',ink,3)+dot(s.x,s.y,31,'none',white,2)+
   move(143,330,rect(0,0,135,32,ink,8)+label(67,22,call+' line',16,colors[team],'middle'))+drawRock(stone(team))
 }
 function scoreboard(){
- let body=group('translate(36 0) skewX(-9)',label(10,61,'HOUSE',39)+label(10,96,'&amp; HAMMER',29,mint))
+ if(puzzle>=0)return label(40,53,'TARGET   0'+(puzzle+1)+' / 06',20,mint)+label(40,101,puzzles[puzzle][0],34)+
+  label(538,77,'BEST    '+starRow(stars[puzzle]),29,gold)+label(1090,58,'M   SOUND',18)+label(1090,95,'P   HELP',18,fog)
+ const chance=tealChance()
+ let body=label(30,34,'WIN EST.   '+chance+'%',16,mint)+rect(30,44,207,7,gold,4)+rect(30,44,207*chance/100,7,mint,4)
+ for(let i=0;i<4;i++){
+  const x=49+i*54
+  body+=label(x,73,i+1,14,fog,'middle')
+  for(let t=0;t<2;t++)body+=label(x,95+22*t,historyRows[i]?.[t]??'–',18,colors[t],'middle')
+ }
  body+=rect(263,21,132,99,'#1c3551',14)+label(329,51,'END',17,fog,'middle')+label(328,96,end+' / 4',35,white,'middle')
  for(let t=0;t<2;t++){
   const x=417+t*327,c=colors[t]
@@ -82,18 +100,22 @@ function choices(items,selected,x,y,width){
 function controls(){
  const c=colors[team],sweep=sweeping()
  let body=label(36,694,names[team]+'   /   '+call.toUpperCase(),18,c)
- const hint=phase==='aim'&&throws===0&&call==='Draw'?'Suggested Draw   •   Tap THROW or drag on ice and release':announcement
+ const hint=puzzle>=0?announcement:phase==='aim'&&throws===0&&call==='Draw'?'Suggested Draw   •   Tap THROW or drag on ice and release':announcement
  body+='<g id="comment">'+label(354,694,hint,18,white)+'</g>'
  if(ladder)body+=label(1240,694,'CUP   '+(difficulty+1)+' / 3   •   '+levels[difficulty],17,gold,'end')
- if(phase==='aim'&&call==='Draw'){
+ if(phase==='aim'&&call==='Draw'&&puzzle<0){
   const ring='<rect x="29" y="725" width="119" height="47" rx="11" stroke="#42edd3" stroke-width="3" fill="none"/>'
   body+=shot?ring:'<g class="pulse">'+ring+'</g>'
  }
  if(phase==='aim')body+=choices(calls,calls.indexOf(call),33,729,117)
  else body+=label(35,757,sweep?'Sweeping':message,28)
  body+=label(404,735,'WEIGHT',16,fog)+label(690,735,Math.round(weight)+'%',21,white,'end')
- for(let i=0;i<40;i++)body+=rect(405+i*7.2,747,5,25,i<weight*.4?c:'#35506b',2)
- if(phase==='aim')body+=label(525,735,'W / S',15,fog)
+ for(let i=0;i<40;i++)body+=rect(405+i*7.2,747,5,25,i<weight*.4?(i<21?'#84bcff':i<33?mint:gold):'#35506b',2)
+ if(phase==='aim'){
+  for(const [x,text,low,high] of [[460,'GUARD',0,54],[585,'DRAW',54,82],[672,'TAKEOUT',82,101]]){
+   body+=label(x,793,text,14,weight>=low&&weight<high?gold:fog,'middle')
+  }
+ }
  for(const dir of [-1,1]){
   const x=dir<0?730:844
   body+=rect(x,718,104,62,dir===spin?c:'#233e59',12)+label(x+52,757,dir<0?'A   ↶':'D   ↷',23,dir===spin?ink:white,'middle')
@@ -127,12 +149,19 @@ function overlay(){
    historyRows.forEach((row,i)=>panel+=label(193+i*77,222+t*52,row[t],23))
   })
   if(ladder&&end===4)panel+=label(36,331,'Tournament   /   '+(difficulty+1)+' of 3    •    '+levels[difficulty],21,gold)
+  if(phase==='summary'&&winners.length)panel+=label(551,116,'★'.repeat(Math.min(3,winners.length)),34,gold,'end')
   if(end<4)panel+=label(36,331,'Next hammer   /   '+names[hammer],21,gold)
  }
  const action=paused?'RESUME    /    R TO RESTART':phase==='between'?'PLAY '+levels[difficulty+1].toUpperCase():final?'MAIN MENU':help?'START MATCH':end===4?'MATCH RESULT':'NEXT END'
- return move(66,172,panel+rect(34,368,547,62,mint,11)+label(308,407,action+'    ›',21,ink,'middle'))
+ return move(66,172,panel+rect(34,361,547,62,mint,11)+label(308,400,action+'    ›',21,ink,'middle'))
 }
 function camera(){
+ const f=replayFrame()
+ if(f&&!shot){
+  const x=Math.min(895,Math.max(0,1.7*f.focus.x-580))
+  const y=Math.min(455,Math.max(100,1.7*f.focus.y-400))
+  return 'translate('+(-x)+' '+(-y)+') scale(1.7)'
+ }
  if(shot===3)return 'translate(-1010 -360) scale(1.9)'
  if(['summary','between','final'].includes(phase))return 'translate(-486 -192) scale(1.48)'
  if(phase==='settled'&&rocks.includes(active)&&distance(active)<=213){
@@ -147,7 +176,10 @@ function render(){
 }
 function liveFrame(){
  if(phase==='menu')return '<g font-family="Arial, sans-serif">'+hero()+'</g>'
- let field=brushTrail()
+ const wrap=body=>'<g font-family="Arial, sans-serif">'+body+'</g>'
+ if(phase==='targets')return wrap(challengeBoard())
+ if(replayFrame())return wrap(scoreboard()+replayView(replayFrame()))
+ let field=rinkExtras()+brushTrail()
  if(['aim','thinking'].includes(phase))field+=guide()
  for(const r of rocks){
   if(winners.includes(r))field+=dot(r.x,r.y,31,'none',ink,7)+dot(r.x,r.y,31,'none',mint,4)
@@ -158,7 +190,8 @@ function liveFrame(){
  const modal=paused||['menu','summary','final','between'].includes(phase)
  return '<g font-family="Arial, sans-serif">'+scoreboard()+
  '<g clip-path="url(#sheet)">'+field+'</g>'+
- (modal?overlay()+label(640,712,announcement,19,mint,'middle')+label(640,758,'HOUSE  &amp;  HAMMER     /     CLICK OR PRESS ENTER',20,fog,'middle'):controls())+'</g>'
+ (phase==='result'?targetResult():modal?overlay()+label(640,712,announcement,19,mint,'middle')+label(640,758,'HOUSE  &amp;  HAMMER     /     CLICK OR PRESS ENTER',20,fog,'middle'):controls())+
+ (replayAvailable()?rect(49,604,196,43,ink,12)+label(147,633,'↺   REPLAY   V',19,mint,'middle'):'')+'</g>'
 }
 
 function hero(){
@@ -177,11 +210,56 @@ function hero(){
  ui+=group('translate(57 0) skewX(-10)',label(30,229,'HOUSE',133)+label(42,321,'&amp; HAMMER',86,mint))
  ui+=label(70,382,'CHOOSE YOUR OPPONENT',16,fog)+choices(levels,difficulty,70,399,176)
  ui+=rect(70,468,522,85,mint,18)+label(331,524,'PLAY   ›',42,ink,'middle')
- ui+=rect(70,571,522,68,'#243e5f',15)+label(94,614,'TOURNAMENT',23,gold)+label(566,613,'3 MATCHES   ›',18,white,'end')
- ui+=path('M70 678H590','#365270',2)
+ ui+=rect(70,565,522,58,'#243e5f',15)+label(94,602,'TOURNAMENT',23,gold)+label(566,602,'3 MATCHES   ›',18,white,'end')
+ ui+=rect(70,634,522,61,'#16465b',14)+label(94,673,'CHALLENGE',23,mint)+label(566,673,'6 TARGETS   /   '+(shot?12:stars.reduce((a,b)=>a+b,0))+' ★',18,gold,'end')
  ;[['WINS',stats.wins],['BEST SCORE',stats.best],['TROPHIES',stats.trophies]].forEach(([k,v],i)=>{
   ui+=label(70+i*179,733,v,32,i===2?gold:white)+label(70+i*179,758,k,14,fog)
  })
  return group('translate(-1070 -460) scale(2.15)',action)+
  '<path d="M0 0H765L625 800H0Z" fill="#091a32"/><path d="M765 0L625 800" stroke="#42edd3" stroke-width="7"/>'+ui
+}
+
+function starRow(n){
+ return '★'.repeat(n)+'☆'.repeat(3-n)
+}
+function challengeBoard(){
+ let ui=rect(98,68,1084,659,ink,30)+label(160,143,'TARGET CHALLENGE',49)+
+  label(1104,140,stars.reduce((a,b)=>a+b,0)+' / 18 ★',29,gold,'end')+
+  label(160,191,'One throw each. Finish within 60, 36 or 16 units for one, two or three stars.',21,fog)
+ puzzles.forEach(([name,x,y,guards],i)=>{
+  let map=dot(110,0,51,'#3472aa')+dot(110,0,35,white)+dot(110,0,21,'#ed5362')
+  for(const [u,v] of guards)map+=dot(110+(u-970)*.24,(v-400)*.24,7,ink)
+  map+=dot(110+(x-970)*.24,(y-400)*.24,9,gold,ink,3)
+  ui+=move(160+i%3*320,225+Math.floor(i/3)*183,rect(0,0,300,164,'#1c3957',17)+
+   label(20,43,'0'+(i+1),19,mint)+label(20,84,name,18)+label(20,129,starRow(stars[i]),25,gold)+move(125,83,map))
+ })
+ return ui+label(640,680,'‹    MAIN MENU',22,mint,'middle')
+}
+function targetResult(){
+ return rect(85,229,522,246,ink,24)+label(118,290,puzzles[puzzle][0],37)+
+ label(118,370,starRow(earned),64,gold)+label(118,430,announcement,23,white)+
+ ['Retry   R','Next   ›','All targets'].map((t,i)=>move(180+320*i,695,rect(0,0,285,70,i===1?mint:'#284560',14)+label(142,44,t,23,i===1?ink:white,'middle'))).join('')
+}
+function rinkExtras(){
+ let ui=''
+ if(puzzle>=0){
+  const [,x,y]=puzzles[puzzle]
+  for(const r of [60,36,16])ui+=dot(x,y,r,'#ffb63333',ink,5)+dot(x,y,r,'none',gold,3)
+ }
+ if(!shot&&tutorial&&call==='Draw'&&phase==='aim'&&!paused&&puzzle<0){
+  ui+=move(86,196,rect(0,0,480,112,ink,16)+label(22,34,'FIRST THROW    /    DRAW',18,mint)+
+   label(22,66,'Tap THROW to use the ghost stone’s line.',20)+label(22,93,'Drag to aim. Sweep to glide farther.',18,fog))
+ }
+ return ui
+}
+function replayView(f){
+ let field=brushTrail(f.marks,f.focus,f.brush)
+ const points=film.slice(Math.max(0,Math.floor(cursor)-88),Math.floor(cursor)+1).map(s=>s.focus.x+','+s.focus.y)
+ field+='<polyline points="'+points.join(' ')+'" fill="none" stroke="#067b95" stroke-width="7" opacity=".6"/>'
+ for(const r of f.stones)field+=drawRock(r)
+ for(const p of f.snow)field+=dot(p.x,p.y,2.3,white,'#77bbee')
+ return '<g clip-path="url(#sheet)">'+group(camera(),field)+'</g>'+
+ rect(55,167,290,51,ink,14)+dot(81,192,8,'#ff566a')+label(103,200,'REPLAY    /    0.5×',23)+
+ label(49,731,f.brush?'SWEEPING':'LAST SHOT',29,mint)+label(1230,729,'Tap to return   /   V',22,white,'end')+
+ rect(50,754,1180,8,'#284560',4)+rect(50,754,1180*(shot?.68:cursor/film.length),8,mint,4)
 }

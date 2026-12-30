@@ -1,12 +1,13 @@
 const fs=require('node:fs')
 const vm=require('node:vm')
 const assert=require('node:assert/strict')
-const sources=['physics','audio','ai','state','scenes','render']
+const sources=['physics','audio','ai','modes','state','scenes','render']
 const storage=new Map()
 const localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}
 const game=sources.map(name=>fs.readFileSync('game/src/'+name+'.js','utf8')).join('\n')
 vm.runInNewContext(game+`
 reset()
+assert.match(render(),/FIRST THROW/)
 let deliveries=0
 for(let i=0;i<60000&&phase!=='final';i++){
  if(phase==='aim'){plan();deliver()}
@@ -19,6 +20,7 @@ for(let i=0;i<60000&&phase!=='final';i++){
  tick()
 }
 assert.equal(deliveries,48)
+assert.equal(tutorial,false)
 assert.equal(phase,'final')
 assert.equal(historyRows.length,4)
 reset()
@@ -74,6 +76,41 @@ opponents=0;active.x=1050;throws=11;hammer=0
 assert.match(announceResult(),/steal/)
 home()
 assert.ok(render().includes('TOURNAMENT'))
+assert.equal(puzzles.length,6)
+for(let i=0;i<puzzles.length;i++){
+ const [,x,y]=puzzles[i]
+ let solved=false
+ for(const sign of [1,-1]){
+  startPuzzle(i)
+  spin=sign
+  weight=Math.round((Math.hypot(x-115,y-400)-400)/7)
+  aim=lineTo(x,y,weight,spin)
+  deliver()
+  for(let k=0;k<1000&&phase!=='result';k++)tick()
+  assert.equal(phase,'result')
+  if(earned===3){solved=true;break}
+ }
+ assert.ok(solved,'Puzzle '+i+' must be solvable')
+ const frozen=JSON.stringify([rocks,score,phase])
+ toggleReplay()
+ playFilm(1)
+ assert.equal(cursor,30)
+ assert.match(render(),/REPLAY/)
+ playFilm(30)
+ assert.equal(cursor,-1)
+ assert.equal(JSON.stringify([rocks,score,phase]),frozen)
+}
+assert.equal(JSON.parse(localStorage.getItem('hammer.targets')).join(''),'333333')
+startPuzzle(0);weight=10;deliver()
+while(phase!=='result')tick()
+assert.equal(earned,0)
+assert.equal(stars[0],3)
+reset()
+const noHammer=tealChance()
+hammer=0
+assert.ok(tealChance()>noHammer)
+score=[3,0];assert.ok(tealChance()>80)
+home()
 const before=record.wins
 startMatch(true)
 for(let round=0;round<3;round++){
@@ -105,6 +142,10 @@ key('2');assert.equal(difficulty,1)
 key('1');assert.equal(difficulty,0)
 point=e=>e
 const tap=(x,y)=>{onpointerdown({button:0,x,y,pointerType:'touch'});onpointerup()}
+tap(300,660);assert.equal(phase,'targets')
+assert.ok(render().includes('TARGET CHALLENGE'))
+tap(230,260);assert.equal(puzzle,0)
+home()
 tap(331,500);assert.equal(phase,'aim')
 tap(1100,750);assert.equal(phase,'slide')
 tap(1100,750);assert.ok(sweeping())
@@ -124,7 +165,15 @@ tick();assert.ok(spray.length)
 assert.ok(render().includes('Sweeping'))
 prepare();key('s',true);assert.equal(weight,65)
 `,{assert,localStorage,location:{search:''},URLSearchParams,document:{querySelector:()=>({querySelector:()=>({})})},requestAnimationFrame(){}})
-console.log('Match, tournament, records, touch, calls, AI, commentary, sweep, inputs, collisions and scoring passed')
+console.log('Match, six puzzles, replay, odds, tournament, records, touch, calls, AI, commentary, sweep, inputs, collisions and scoring passed')
+
+for(const [i,pattern] of [/CHALLENGE/,/GUARD/,/SWEEPING/,/★★/].entries()){
+ const scene=()=>vm.runInNewContext(game+'\nrender()',{location:{search:'?shot='+(i+1)},URLSearchParams})
+ const frame=scene()
+ assert.match(frame,pattern)
+ assert.equal(scene(),frame)
+}
+console.log('Four staged scenes rendered deterministically')
 
 async function testBuild(){
  const dir=fs.mkdtempSync('./.build-test-')

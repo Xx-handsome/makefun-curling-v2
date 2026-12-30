@@ -34,6 +34,7 @@ function startMatch(tournament=false){
  reset()
 }
 function home(){
+ puzzle=-1;cursor=-1
  paused=ladder=false
  difficulty=0
  phase='menu'
@@ -48,6 +49,7 @@ function completeMatch(){
  announcement=ladder?(phase==='between'?'Next opponent • '+levels[difficulty+1]:won?'Three wins! Trophy earned.':'Tournament over. Win all three to lift the cup.'):'Match complete'
 }
 function reset(){
+ puzzle=-1;film=[];cursor=-1
  end=1;hammer=1;score=[0,0];historyRows=[]
  paused=false
  newEnd()
@@ -71,6 +73,11 @@ function deliver(){
  active=launch(team,aim,weight,spin)
  rocks.push(active)
  phase='slide';throws++
+ film=[];steps=0;snapshot()
+ if(!team&&puzzle<0){
+  tutorial=false
+  try{localStorage.setItem('hammer.coached','1')}catch{}
+ }
  message='In motion'
 }
 function finishEnd(){
@@ -106,6 +113,7 @@ function tick(){
  }
  if(phase==='thinking'&& (timer-=dt)<=0)deliver()
  if(phase==='settled'&&(timer-=dt)<=0){
+  if(puzzle>=0){finishPuzzle();return}
   if(throws===12)finishEnd()
   else {team=1-team;prepare()}
  }
@@ -121,12 +129,14 @@ function tick(){
   for(let j=0;j<i;j++)collide(rocks[i],rocks[j])
  rocks=rocks.filter(r=>r.x<1195&&r.x>55&&r.y>168&&r.y<632)
  if(!rocks.includes(active))active.u=active.v=0
+ if(++steps%2===0)snapshot()
  if(rocks.some(r=>r.u||r.v))return
  message=rocks.includes(active)?'At rest':'Out of play'
  if(rocks.includes(active)&&active.x-radius<625&&!active.hit){
   rocks=rocks.filter(r=>r!==active)
   message='Short of hog line'
  }
+ snapshot()
  announcement=announceResult()
  phase='settled';timer=.95
 }

@@ -39,11 +39,12 @@ function collide(a,b){
  }
  clack(impulse)
 }
-function preview(aim,weight,spin,stopX=1240){
+function preview(aim,weight,spin,stopX=1240,obstacles=[]){
  const s=launch(0,aim,weight,spin), path=[]
  for(let i=0;s.u>0&&s.x<stopX;i++){
   if(i%8===0)path.push(s.x.toFixed(1)+','+s.y.toFixed(1))
   glide(s,false)
+  if(obstacles.some(r=>Math.hypot(r.x-s.x,r.y-s.y)<=46)||s.y<168||s.y>632)break
  }
  return {s,path}
 }
