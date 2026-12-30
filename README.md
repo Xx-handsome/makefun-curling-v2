@@ -1,5 +1,9 @@
 # House & Hammer
 
+![make.fun](https://make.fun/badge/best-curling-game-20261228-2125.svg) ![rank](https://make.fun/badge/best-curling-game-20261228-2125/Xx-handsome/makefun-curling-v2/rank.svg) ![reward](https://make.fun/badge/best-curling-game-20261228-2125/Xx-handsome/makefun-curling-v2/reward.svg)
+
+[Make the best curling game on make.fun](https://make.fun/bounty/best-curling-game-20261228-2125)
+
 A single-player curling match on a horizontal ice sheet. Teal plays against Amber over four ends of six stones each. Teal starts with the hammer and throws last. The CPU opens the first end.
 
 Open **game/index.html** directly in desktop Chrome, or run `node serve.ts` and visit `http://127.0.0.1:8080/`. The game runs offline. Use Node 22.18+ for the TypeScript utilities.
