@@ -49,7 +49,7 @@ reset()
 team=0;prepare()
 for(let i=0;i<3;i++){
  preset(i)
- assert.equal(weight,[65,46,99][i])
+ assert.equal(weight,[65,46,88][i])
  assert.ok(render().includes(calls[i]+' line'))
 }
 const dry=launch(0,0,65,1),wet={...dry}
@@ -57,6 +57,49 @@ while(dry.x<900)glide(dry,false)
 while(wet.x<900)glide(wet,true)
 assert.ok(wet.y-400<(dry.y-400)*.5)
 assert.notEqual(wet.angle,0)
+// Record a real swept run and send an unswept stone down that lane.
+function crossing(){
+ const r=launch(1,0,65,1)
+ let offset
+ for(let i=1;r.u>0;i++){
+  glide(r,false,iceTime+i*dt)
+  if(r.x>=900&&offset===undefined)offset=r.y-400
+ }
+ return [r.x,offset,r.y]
+}
+const baseline=crossing()
+reset();aim=0;weight=65;deliver();holding=true
+while(phase==='slide')tick()
+assert.ok(patches.length>60)
+assert.equal(film[0].wet,0)
+assert.ok(film.at(-1).wet>60)
+const crossed=crossing()
+assert.ok(crossed[0]>baseline[0]+50)
+assert.ok(crossed[1]<baseline[1]*.6)
+assert.ok(crossed[2]<baseline[2])
+const firstPatch=patches[0]
+const startHeat=heat(firstPatch)
+iceTime+=40
+assert.ok(heat(firstPatch)<startHeat&&meltAt(firstPatch)>0)
+prepare()
+assert.ok(render().includes('MELT'))
+assert.ok(wetIce().length>0)
+newEnd()
+assert.equal(patches.length,0)
+assert.deepEqual(crossing(),baseline)
+assert.equal(zone(59),'FREEZE')
+assert.equal(zone(99),'PEEL')
+assert.equal(zone(88),'TAKEOUT')
+rocks=[stone(0,1100),stone(1,970)]
+assert.equal(ranking()[0].team,1)
+preset(3)
+assert.equal(call,'Freeze')
+assert.ok(Math.abs(preview(aim,weight,spin).s.x-924)<3)
+assert.match(render(),/NO SWEEP/)
+assert.match(render(),/LYING  .  cm/)
+team=1;prepare()
+assert.match(render(),/Amber intent:/)
+reset()
 team=1
 Math.random=()=>.9
 const errors=[0,1,2].map(level=>{
@@ -157,7 +200,7 @@ onpointermove({x:900,y:350,pointerType:'touch'})
 assert.ok(aim<0)
 onpointerup();assert.equal(phase,'slide')
 reset()
-team=0;prepare();key('2');assert.equal(weight,46)
+team=0;prepare();key('4');assert.equal(call,'Freeze');key('2');assert.equal(weight,46)
 key('s');assert.equal(weight,45)
 deliver();key('s',true);assert.ok(!sweeping())
 onkeyup({key:'s'});key('s');assert.ok(sweeping())
@@ -165,12 +208,13 @@ tick();assert.ok(spray.length)
 assert.ok(render().includes('Sweeping'))
 prepare();key('s',true);assert.equal(weight,65)
 `,{assert,localStorage,location:{search:''},URLSearchParams,document:{querySelector:()=>({querySelector:()=>({})})},requestAnimationFrame(){}})
-console.log('Match, six puzzles, replay, odds, tournament, records, touch, calls, AI, commentary, sweep, inputs, collisions and scoring passed')
+console.log('Melt physics, cooling, freeze, ranking, intent, match, six puzzles, replay, odds, tournament, records, touch, calls, AI, commentary, sweep, inputs, collisions and scoring passed')
 
 for(const [i,pattern] of [/CHALLENGE/,/GUARD/,/SWEEPING/,/★★/].entries()){
  const scene=()=>vm.runInNewContext(game+'\nrender()',{location:{search:'?shot='+(i+1)},URLSearchParams})
  const frame=scene()
  assert.match(frame,pattern)
+ assert.match(frame,[/Sweep Melts the Sheet/,/SWEEP 0.8 s/,/MELT 100%/,/LYING  .  cm/][i])
  assert.equal(scene(),frame)
 }
 console.log('Four staged scenes rendered deterministically')

@@ -55,6 +55,7 @@ function reset(){
  newEnd()
 }
 function newEnd(){
+ clearMelt();film=[]
  announcement=rinkName(hammer)+" has last stone. Make it count."
  rocks=[];throws=0;team=1-hammer;winners=[]
  prepare()
@@ -62,7 +63,7 @@ function newEnd(){
 function prepare(){
  tapSweep=false;spray=[];holding=brushing=false;active=null;trail=[];aim=-.066;weight=65;spin=1
  phase=team?'thinking':'aim'
- timer=1.1;message='Your delivery'
+ timer=1.8;message='Your delivery'
  if(team)plan()
  else preset(0)
  if(throws===11&&counting()[0]?.team===1-hammer)
@@ -118,7 +119,9 @@ function tick(){
   else {team=1-team;prepare()}
  }
  if(phase!=='slide')return
+ iceTime+=dt
  const sweep=sweeping()
+ if(sweep&&(!trail.length||active.x-patches.at(-1).x>=10))deposit(active.x,active.y)
  if(sweep&&(!trail.length||active.x-trail.at(-1).x>4)){
   burst(active.x+40,active.y+Math.sin(active.x*.16)*21,3)
   trail.push({x:active.x,y:active.y})

@@ -55,7 +55,7 @@ onpointerdown=e=>{
  }else if(paused||['menu','summary','final','between'].includes(phase))advance()
  else if(phase==='aim'){
   if(y>=718&&x>=977)deliver()
-  else if(y>=729&&y<=768&&x>=33&&x<384)preset(Math.floor((x-33)/117))
+  else if(y>=729&&y<=768&&x>=33&&x<401)preset(Math.floor((x-33)/92))
   else if(y>710&&x>=720&&x<970)curl(x<840?-1:1)
   else if(y>710&&x>=400&&x<700)adjust((x-405)/2.88-weight)
   else if(y>140&&y<660){
@@ -96,8 +96,8 @@ onkeydown=e=>{
   }
   if(phase==='menu'&&k==='c'){phase='targets';return}
   if(k==='s')sMode=paused?null:phase
-  if(['1','2','3'].includes(k)&&!paused){
-   if(phase==='menu')difficulty=Number(k)-1
+  if(['1','2','3','4'].includes(k)&&!paused){
+   if(phase==='menu'&&k!=='4')difficulty=Number(k)-1
    if(phase==='aim')preset(Number(k)-1)
   }
   if(k==='t'&&phase==='menu')startMatch(true)

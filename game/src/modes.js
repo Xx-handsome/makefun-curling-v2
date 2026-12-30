@@ -39,7 +39,7 @@ function tealChance(){
 // Capture at 60 Hz. Playback reads immutable snapshots at half speed.
 let film=[],cursor=-1,steps=0
 function snapshot(){
- film.push({stones:rocks.map(r=>({...r})),focus:{...active},brush:sweeping(),
+ film.push({time:iceTime,wet:patches.length,stones:rocks.map(r=>({...r})),focus:{...active},brush:sweeping(),
   marks:trail.slice(),snow:spray.map(p=>({...p}))})
 }
 function replayAvailable(){

@@ -54,7 +54,7 @@ function drawRock(s){
 }
 function brushTrail(traces=trail,rock=active,brushed=sweeping()){
  let body=''
- for(const [i,p] of traces.entries()){
+ for(const [i,p] of traces.slice(-12).entries()){
   body+=group(`translate(${p.x} ${p.y}) rotate(${i%2?14:-14})`,rect(-4,-32,9,64,'#10cfc8',3)+rect(-2,-29,3,58,white,1),.14+.61*i/traces.length)
  }
  if(brushed){
@@ -66,7 +66,12 @@ function brushTrail(traces=trail,rock=active,brushed=sweeping()){
 }
 function guide(){
  const {s,path:points}=preview(aim,weight,spin,1195,rocks)
- return `<polyline points="${points.join(' ')}" fill="none" stroke="#092b4b" stroke-width="5" stroke-linecap="round" stroke-dasharray="3 13"/>`+
+ const swept=preview(aim,weight,spin,1195,rocks,.8)
+ const compare=phase==='aim'?
+  '<polyline points="'+swept.path.join(' ')+'" fill="none" stroke="#008881" stroke-width="4" stroke-dasharray="12 7"/>'+
+  group('',drawRock({...swept.s,team}),.52)+dot(swept.s.x,swept.s.y,27,'none','#008881',4)+
+  move(298,520,rect(0,0,366,46,ink,12)+label(18,30,'•••   NO SWEEP',17)+label(176,30,'– –   SWEEP 0.8 s',17,mint)):''
+ return compare+`<polyline points="${points.join(' ')}" fill="none" stroke="#092b4b" stroke-width="5" stroke-linecap="round" stroke-dasharray="3 13"/>`+
  group('',drawRock({...s,team}),.55)+dot(s.x,s.y,28,'none',ink,3)+dot(s.x,s.y,31,'none',white,2)+
   move(143,330,rect(0,0,135,32,ink,8)+label(67,22,call+' line',16,colors[team],'middle'))+drawRock(stone(team))
 }
@@ -100,22 +105,25 @@ function choices(items,selected,x,y,width){
 function controls(){
  const c=colors[team],sweep=sweeping()
  let body=label(36,694,names[team]+'   /   '+call.toUpperCase(),18,c)
- const hint=puzzle>=0?announcement:phase==='aim'&&throws===0&&call==='Draw'?'Suggested Draw   •   Tap THROW or drag on ice and release':announcement
+ const hint=phase==='thinking'?intent():puzzle>=0?announcement:phase==='aim'&&throws===0&&call==='Draw'?'Suggested Draw   •   Tap THROW or drag on ice and release':announcement
  body+='<g id="comment">'+label(354,694,hint,18,white)+'</g>'
  if(ladder)body+=label(1240,694,'CUP   '+(difficulty+1)+' / 3   •   '+levels[difficulty],17,gold,'end')
  if(phase==='aim'&&call==='Draw'&&puzzle<0){
-  const ring='<rect x="29" y="725" width="119" height="47" rx="11" stroke="#42edd3" stroke-width="3" fill="none"/>'
+  const ring='<rect x="29" y="725" width="94" height="47" rx="11" stroke="#42edd3" stroke-width="3" fill="none"/>'
   body+=shot?ring:'<g class="pulse">'+ring+'</g>'
  }
- if(phase==='aim')body+=choices(calls,calls.indexOf(call),33,729,117)
+ if(phase==='aim')body+=choices(calls,calls.indexOf(call),33,729,92)
  else body+=label(35,757,sweep?'Sweeping':message,28)
- body+=label(404,735,'WEIGHT',16,fog)+label(690,735,Math.round(weight)+'%',21,white,'end')
- for(let i=0;i<40;i++)body+=rect(405+i*7.2,747,5,25,i<weight*.4?(i<21?'#84bcff':i<33?mint:gold):'#35506b',2)
- if(phase==='aim'){
-  for(const [x,text,low,high] of [[460,'GUARD',0,54],[585,'DRAW',54,82],[672,'TAKEOUT',82,101]]){
-   body+=label(x,793,text,14,weight>=low&&weight<high?gold:fog,'middle')
-  }
+ body+=label(405,735,'WEIGHT   /   '+zone(weight),15,fog)+label(690,735,Math.round(weight)+'%',21,white,'end')
+ for(let i=0;i<100;i++){
+  const tint=['#88bbff','#e2f6ff',mint,gold,'#ff7f64'][zones.findIndex(z=>i+1<=z[2])]
+  body+=rect(405+i*2.88,743,3,12,i<weight?tint:'#35506b')
  }
+ const labels=[['GUARD',436],['FREEZE',496],['DRAW',553],['TAKEOUT',613],['PEEL',671]]
+ labels.forEach(([name,x],i)=>{
+  const tint=zone(weight)===name?gold:fog
+  body+=label(x,772,name,12,tint,'middle')+label(x,790,zones[i].slice(1).join('–'),13,tint,'middle')
+ })
  for(const dir of [-1,1]){
   const x=dir<0?730:844
   body+=rect(x,718,104,62,dir===spin?c:'#233e59',12)+label(x+52,757,dir<0?'A   ↶':'D   ↷',23,dir===spin?ink:white,'middle')
@@ -132,7 +140,7 @@ function overlay(){
  let panel=rect(0,0,615,456,ink,22)+label(36,63,title,43)
  if(help){
   const tips=['Teal throws six per end. Play four ends against Amber.',
-   'Aim with mouse. Pick 1 Draw, 2 Guard or 3 Take-out.',
+   'Aim with mouse. 1 Draw, 2 Guard, 3 Takeout, 4 Freeze.',
    'Aiming only: W / S or scroll for weight. A / D for curl.',
    'Release a click to throw. Clear the far hog or hit a stone.',
    'Sliding: tap SWEEP or hold S or mouse on the ice.',
@@ -179,7 +187,7 @@ function liveFrame(){
  const wrap=body=>'<g font-family="Arial, sans-serif">'+body+'</g>'
  if(phase==='targets')return wrap(challengeBoard())
  if(replayFrame())return wrap(scoreboard()+replayView(replayFrame()))
- let field=rinkExtras()+brushTrail()
+ let field=wetIce()+rinkExtras()+brushTrail()
  if(['aim','thinking'].includes(phase))field+=guide()
  for(const r of rocks){
   if(winners.includes(r))field+=dot(r.x,r.y,31,'none',ink,7)+dot(r.x,r.y,31,'none',mint,4)
@@ -190,13 +198,13 @@ function liveFrame(){
  const modal=paused||['menu','summary','final','between'].includes(phase)
  return '<g font-family="Arial, sans-serif">'+scoreboard()+
  '<g clip-path="url(#sheet)">'+field+'</g>'+
- (phase==='result'?targetResult():modal?overlay()+label(640,712,announcement,19,mint,'middle')+label(640,758,'HOUSE  &amp;  HAMMER     /     CLICK OR PRESS ENTER',20,fog,'middle'):controls())+
+ tactics()+(phase==='result'?targetResult():modal?overlay()+label(640,760,announcement+'    /    CLICK OR ENTER',19,mint,'middle'):controls())+
  (replayAvailable()?rect(49,604,196,43,ink,12)+label(147,633,'↺   REPLAY   V',19,mint,'middle'):'')+'</g>'
 }
 
 function hero(){
- let action=ice
- for(let i=105;i>0;i--){
+ let action=ice+path('M650 480 Q790 432 902 432','#23cedc',54)+path('M650 480 Q790 432 902 432','#ff8748',16)+path('M650 480 Q790 432 902 432','#fff0b2',5)+path('M650 461 Q790 414 902 414',white,3)
+ for(let i=9;i>0;i--){
   action+=group('translate('+(902-i*3)+' '+(432+i*i*.005)+') rotate('+(i%2?18:-18)+')',
    rect(-3,-28,7,56,'#12c5c1',3)+rect(-1,-24,2,48,white),.68-i*.005)
  }
@@ -206,9 +214,9 @@ function hero(){
  action+=group('translate(946 450) rotate(-32)',rect(-5,0,10,174,ink,5)+rect(-2,10,4,128,mint)+rect(-13,-26,26,56,ink,6)+rect(-9,-22,18,46,mint,4)+rect(-5,-20,4,40,white))
  for(let i=0;i<52;i++)action+=dot(926+i*43%53,401+i*i%95,1+i%3,white)
  const stats=shot?{wins:0,best:0,trophies:0}:record
- let ui=label(70,93,'CURLING    /    OPEN SERIES',18,mint)
+ let ui=label(70,75,'House &amp; Hammer — Sweep Melts the Sheet',27,gold)
  ui+=group('translate(57 0) skewX(-10)',label(30,229,'HOUSE',133)+label(42,321,'&amp; HAMMER',86,mint))
- ui+=label(70,382,'CHOOSE YOUR OPPONENT',16,fog)+choices(levels,difficulty,70,399,176)
+ ui+=label(70,368,'Sweep to melt a faster lane   •   Match / Tournament / Challenge',18,white)+choices(levels,difficulty,70,399,176)
  ui+=rect(70,468,522,85,mint,18)+label(331,524,'PLAY   ›',42,ink,'middle')
  ui+=rect(70,565,522,58,'#243e5f',15)+label(94,602,'TOURNAMENT',23,gold)+label(566,602,'3 MATCHES   ›',18,white,'end')
  ui+=rect(70,634,522,61,'#16465b',14)+label(94,673,'CHALLENGE',23,mint)+label(566,673,'6 TARGETS   /   '+(shot?12:stars.reduce((a,b)=>a+b,0))+' ★',18,gold,'end')
@@ -247,19 +255,62 @@ function rinkExtras(){
   for(const r of [60,36,16])ui+=dot(x,y,r,'#ffb63333',ink,5)+dot(x,y,r,'none',gold,3)
  }
  if(!shot&&tutorial&&call==='Draw'&&phase==='aim'&&!paused&&puzzle<0){
-  ui+=move(86,196,rect(0,0,480,112,ink,16)+label(22,34,'FIRST THROW    /    DRAW',18,mint)+
+  ui+=move(86,242,rect(0,0,480,112,ink,16)+label(22,34,'FIRST THROW    /    DRAW',18,mint)+
    label(22,66,'Tap THROW to use the ghost stone’s line.',20)+label(22,93,'Drag to aim. Sweep to glide farther.',18,fog))
  }
  return ui
 }
 function replayView(f){
- let field=brushTrail(f.marks,f.focus,f.brush)
+ let field=wetIce(f.wet,f.time)+brushTrail(f.marks,f.focus,f.brush)
  const points=film.slice(Math.max(0,Math.floor(cursor)-88),Math.floor(cursor)+1).map(s=>s.focus.x+','+s.focus.y)
  field+='<polyline points="'+points.join(' ')+'" fill="none" stroke="#067b95" stroke-width="7" opacity=".6"/>'
  for(const r of f.stones)field+=drawRock(r)
  for(const p of f.snow)field+=dot(p.x,p.y,2.3,white,'#77bbee')
  return '<g clip-path="url(#sheet)">'+group(camera(),field)+'</g>'+
  rect(55,167,290,51,ink,14)+dot(81,192,8,'#ff566a')+label(103,200,'REPLAY    /    0.5×',23)+
- label(49,731,f.brush?'SWEEPING':'LAST SHOT',29,mint)+label(1230,729,'Tap to return   /   V',22,white,'end')+
+ label(49,731,f.brush?'SWEEPING':'LAST SHOT',29,mint)+label(645,729,heatReadout(f.brush?1:f.focus.heat||0),20,gold,'middle')+label(1230,729,'Tap to return   /   V',22,white,'end')+
  rect(50,754,1180,8,'#284560',4)+rect(50,754,1180*(shot?.68:cursor/film.length),8,mint,4)
+}
+
+// Batch adjacent samples into one ribbon. Replay uses only samples already deposited.
+function wetIce(count=patches.length,time=iceTime){
+ let body=''
+ for(let i=0;i<count;){
+  const start=patches[i],points=[start]
+  i++
+  while(i<count){
+   const p=patches[i],prev=points.at(-1)
+   if(p.x<=prev.x||Math.hypot(p.x-prev.x,p.y-prev.y)>17)break
+   points.push(p);i++
+  }
+  const h=heat(points.at(-1),time)
+  const line=(dy)=>'M'+points.map(p=>Math.round(p.x)+' '+Math.round(p.y+dy)).join('L')+'h1'
+  body+=group('',path(line(0),'#087caa',58)+path(line(0),'#38e6ef',49)+
+   path(line(-15),white,5)+path(line(12),white,2),.25+.46*h)
+  if(h>.42)body+=group('',path(line(1),'#ff7649',14)+path(line(-2),'#fff4b6',4),h*.85)
+  for(let k=0;k<points.length;k+=7){
+   const p=points[k]
+   body+=group('',path('M'+p.x+' '+(p.y-10)+'l16 -3',white,3),.86)
+  }
+ }
+ return body
+}
+function heatReadout(h){
+ return 'MELT '+Math.round(h*100)+'%    /    FRICTION −'+Math.round(frictionCut(h)*100)+'%    /    CURL −'+Math.round(curlCut(h)*100)+'%'
+}
+function tactics(){
+ if(paused)return ''
+ const summary=['summary','final','between'].includes(phase)
+ const list=puzzle>=0?[]:ranking()
+ let bar=rect(0,0,967,46,ink,11)+label(15,29,'LYING  /  cm',16,fog)
+ list.forEach((r,i)=>{
+  const x=148+(i%6)*135,y=list.length>6?18+21*Math.floor(i/6):30
+  bar+=label(x,y,'#'+(i+1),15,fog)+dot(x+40,y-6,7,colors[r.team])+label(x+56,y,(distance(r)*.96).toFixed(1),17,colors[r.team])
+ })
+ let out=list.length?move(summary?160:264,summary?677:601,bar):''
+ if(!summary){
+  const h=sweeping()?1:phase==='slide'||phase==='settled'?active.heat||0:patches.length?heat(patches.at(-1)):0
+  out+=move(53,193,rect(0,0,450,39,ink,11)+label(16,26,heatReadout(h),17,h?gold:mint))
+ }
+ return out
 }

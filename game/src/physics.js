@@ -1,4 +1,33 @@
 const dt=1/120, radius=23, distance=s=>Math.hypot(s.x-970,s.y-400)
+// Fixed-step time only. Pausing, planning and watching replays never age the ice.
+let iceTime=0,patches=[],lanes=new Map()
+function clearMelt(){
+ iceTime=0;patches=[];lanes.clear()
+}
+function deposit(x,y,time=iceTime){
+ const patch={x,y,time}
+ patches.push(patch)
+ const column=Math.floor(x/32)
+ if(!lanes.has(column))lanes.set(column,[])
+ lanes.get(column).push(patch)
+}
+function heat(p,time=iceTime){
+ return Math.max(.28,1-(time-p.time)/26)
+}
+function meltAt(s,time=iceTime){
+ let value=0
+ const col=Math.floor(s.x/32)
+ for(let i=col-1;i<=col+1;i++){
+  const samples=lanes.get(i)
+  if(!samples)continue
+  for(const p of samples){
+   const d2=(p.x-s.x)**2+(p.y-s.y)**2
+   if(d2<900)value=Math.max(value,heat(p,time)*Math.min(1,(900-d2)/500))
+  }
+ }
+ return value
+}
+const frictionCut=h=>.26*h, curlCut=h=>.73*h
 function stone(team,x=115,y=400){
  return {team,x,y,u:0,v:0,spin:0,angle:0}
 }
@@ -9,11 +38,13 @@ function launch(team,aim,weight,spin){
  s.spin=spin;s.rotation=spin
  return s
 }
-function glide(s,sweep){
+function glide(s,sweep,time=iceTime){
  const speed=Math.hypot(s.u,s.v)
  if(!speed)return
- const next=Math.max(0,speed-105*dt*(sweep?.74:1))
- const turn=s.spin*dt*(.018+.22*Math.pow(1-Math.min(speed/455,1),2))*(sweep?.27:1)
+ const h=sweep?1:meltAt(s,time)
+ s.heat=h
+ const next=Math.max(0,speed-105*dt*(1-frictionCut(h)))
+ const turn=s.spin*dt*(.018+.22*Math.pow(1-Math.min(speed/455,1),2))*(1-curlCut(h))
  const heading=Math.atan2(s.v,s.u)+turn
  s.u=next*Math.cos(heading)
  s.v=next*Math.sin(heading)
@@ -39,11 +70,11 @@ function collide(a,b){
  }
  clack(impulse)
 }
-function preview(aim,weight,spin,stopX=1240,obstacles=[]){
+function preview(aim,weight,spin,stopX=1240,obstacles=[],sweepSeconds=0){
  const s=launch(0,aim,weight,spin), path=[]
  for(let i=0;s.u>0&&s.x<stopX;i++){
   if(i%8===0)path.push(s.x.toFixed(1)+','+s.y.toFixed(1))
-  glide(s,false)
+  glide(s,i*dt<sweepSeconds,iceTime+(i+1)*dt)
   if(obstacles.some(r=>Math.hypot(r.x-s.x,r.y-s.y)<=46)||s.y<168||s.y>632)break
  }
  return {s,path}
